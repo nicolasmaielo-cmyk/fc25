@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0b1f3a">
+    <title>BIO-ENGINE v12.8 | Coaching Intelligence Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Inter:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { 
+            --p: #00ffa3; 
+            --bg: #0b1f3a; 
+            --card: #132b4f; 
+            --danger: #ff2d55; 
+            --warn: #ffcc00; 
+            --text: #e6f0ff; 
+            --text-dim: #9cc3ff;
+            --border: #1f3c6d; 
+            --accent: #007aff;
+        }
+        
+        body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; margin: 0; padding: 0; letter-spacing: -0.01em; line-height: 1.4; }
+
+        .user-bar { background: #051224; border-bottom: 1px solid var(--border); display: flex; gap: 10px; padding: 12px 15px; overflow-x: auto; }
+        .user-chip { padding: 10px 18px; border-radius: 50px; background: rgba(255,255,255,0.03); border: 1px solid var(--border); font-family: 'Orbitron'; font-size: 11px; cursor: pointer; color: var(--text-dim); display: flex; align-items: center; gap: 8px; transition: all 0.3s; white-space: nowrap; }
+        .user-chip.active { border-color: var(--p); color: #fff; background: rgba(0,255,163,0.15); }
+        .btn-edit { background: rgba(255,255,255,0.1); border: none; color: #fff; border-radius: 50%; width: 18px; height: 18px; font-size: 9px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+
+        .nav-header { display: flex; padding: 0 15px; background: #051224; border-bottom: 1px solid var(--border); gap: 20px; }
+        .btn-nav { background: transparent; border: none; color: var(--text-dim); padding: 15px 0; font-family: 'Orbitron'; font-size: 10px; cursor: pointer; text-transform: uppercase; position: relative; }
+        .btn-nav.active { color: var(--p); }
+        .btn-nav.active::after { content: ''; position: absolute; bottom: -1px; left: 0; width: 100%; height: 3px; background: var(--p); }
+
+        .container { padding: 20px; max-width: 800px; margin: auto; }
+        .section { display: none; }
+        .section.active { display: block; }
+
+        .heart-monitor { background: radial-gradient(circle at top right, #1a3a63, #0b1f3a); border: 1px solid var(--border); border-radius: 20px; padding: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .bpm-value { font-family: 'Orbitron'; font-size: 82px; font-weight: 900; color: #fff; line-height: 1; }
+
+        .cockpit-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+        .stat-card { background: var(--card); border: 1px solid var(--border); padding: 18px 12px; border-radius: 12px; text-align: center; }
+        .stat-card b { font-family: 'Orbitron'; font-size: 22px; color: #fff; display: block; margin-top: 5px; }
+        .stat-card small { font-size: 9px; color: var(--text-dim); text-transform: uppercase; }
+
+        .tertiary-bar { display: flex; justify-content: space-around; background: rgba(0,0,0,0.2); padding: 12px; border-radius: 50px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.05); }
+        .t-stat { font-size: 10px; color: var(--text-dim); }
+
+        #post-feedback { border-radius: 12px; padding: 20px; margin-bottom: 25px; display: none; font-size: 14px; border-left: 5px solid var(--p); background: rgba(0, 255, 163, 0.08); white-space: pre-wrap; font-family: 'Inter', sans-serif; line-height: 1.6; }
+
+        .input-engine { background: #051224; border: 1px solid var(--border); border-radius: 18px; padding: 25px; }
+        input { background: #0b1f3a; border: 1px solid var(--border); color: #fff; padding: 12px; border-radius: 8px; width: 100%; font-family: 'Orbitron'; font-size: 14px; box-sizing: border-box; margin-top: 5px; }
+        
+        .btn-main { width: 100%; padding: 18px; background: var(--p); color: #000; border: none; border-radius: 8px; font-weight: 900; font-family: 'Orbitron'; cursor: pointer; text-transform: uppercase; transition: 0.2s; }
+        .chart-box { background: rgba(0,0,0,0.2); border: 1px solid var(--border); border-radius: 15px; padding: 15px; margin-bottom: 20px; height: 250px; }
+    </style>
+</head>
+<body>
+
+    <div class="user-bar" id="user-bar"></div>
+
+    <div class="nav-header">
+        <button class="btn-nav active" id="btn-sec-treino" onclick="UI.showSection('sec-treino')">COCKPIT</button>
+        <button class="btn-nav" id="btn-sec-6weeks" onclick="UI.showSection('sec-6weeks')">ANALYSIS</button>
+    </div>
+
+    <div class="container">
+        <div class="heart-monitor">
+            <span style="font-size: 10px; font-family: 'Orbitron'; color: var(--text-dim);">Heart Rate</span>
+            <span class="bpm-value" id="live-bpm">--</span>
+            <div id="hr-zone-badge" style="font-size: 10px; font-family: 'Orbitron'; margin-top: 10px;">STANDBY</div>
+            <div style="margin-top: 20px; width: 100%; display: flex; justify-content: space-between;">
+                <button onclick="BT.connect()" id="btn-bt" style="background: transparent; border: 1px solid var(--border); color: var(--text-dim); padding: 5px 15px; border-radius: 50px; font-size: 9px; cursor: pointer;">CONECTAR</button>
+                <div id="hr-drift" style="font-size: 10px; color: var(--text-dim); font-family: 'Orbitron';">DRIFT: 0.0%</div>
+            </div>
+        </div>
+
+        <div id="sec-treino" class="section active">
+            <div class="cockpit-grid">
+                <div class="stat-card"><small>eReps</small><b id="val-ereps">0.00</b></div>
+                <div class="stat-card"><small>Fadiga</small><b id="val-fatigue">0.0</b></div>
+                <div class="stat-card"><small>e1RM</small><b id="val-e1rm">0.0kg</b></div>
+            </div>
+
+            <div class="tertiary-bar">
+                <div class="t-stat">CALORIAS: <b id="val-calories">0 kcal</b></div>
+                <div class="t-stat" id="session-counters">ESTADO: <b>0/8 EXERCÍCIOS</b></div>
+            </div>
+
+            <div id="post-feedback"></div>
+
+            <div class="chart-box"><canvas id="chart-main"></canvas></div>
+            <div class="chart-box"><canvas id="chart-hr"></canvas></div>
+
+            <div class="input-engine">
+                <label style="font-size: 9px; font-family: 'Orbitron'; color: var(--text-dim);">EXERCÍCIO</label>
+                <input type="text" id="in-ex" placeholder="EX: SUPINO">
+                <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 15px;">
+                    <input type="number" id="in-w" placeholder="PESO">
+                    <input type="number" id="in-r" placeholder="REPS">
+                    <input type="number" id="in-rpe" placeholder="RPE">
+                </div>
+                <button class="btn-main" style="margin-top: 20px;" onclick="BioSystem.addSet()">REGISTRAR</button>
+                <button onclick="BioSystem.finishWorkout()" style="background:transparent; color:var(--danger); border:none; width:100%; margin-top:15px; cursor:pointer; font-family:'Orbitron'; font-size:9px;">ENCERRAR SESSÃO</button>
+            </div>
+        </div>
+
+        <div id="sec-6weeks" class="section">
+            <div class="chart-box" style="height: 450px;"><canvas id="chart-6w"></canvas></div>
+        </div>
+    </div>
+
+<script>
+const CRM = {
+    db: {
+        activeIdx: 0,
+        alunos: Array.from({length: 5}, (_, i) => ({
+            nome: `ALUNO ${i+1}`,
+            treinos: [],
+            exerciciosAtuais: []
+        }))
+    }
+};
+
+const UI = {
+    init() {
+        const bar = document.getElementById('user-bar');
+        bar.innerHTML = "";
+        CRM.db.alunos.forEach((aluno, idx) => {
+            const chip = document.createElement('div');
+            chip.className = `user-chip ${idx === CRM.db.activeIdx ? 'active' : ''}`;
+            
+            /* 🔴 3. CORREÇÃO: PERMITIR EDITAR NOME DO ALUNO */
+            const nameLabel = document.createElement('span');
+            nameLabel.innerText = aluno.nome;
+            nameLabel.onclick = () => { CRM.db.activeIdx = idx; BioSystem.resetSession(); UI.init(); };
+            
+            const editBtn = document.createElement('button');
+            editBtn.className = "btn-edit";
+            editBtn.innerText = "✎";
+            editBtn.onclick = (e) => {
+                e.stopPropagation();
+                const newName = prompt("Nome do aluno:", aluno.nome);
+                if(newName) {
+                    CRM.db.alunos[idx].nome = newName;
+                    UI.init();
+                }
+            };
+
+            chip.appendChild(nameLabel);
+            chip.appendChild(editBtn);
+            bar.appendChild(chip);
+        });
+    },
+    showSection(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.btn-nav').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        document.getElementById(`btn-${id}`).classList.add('active');
+        if(id === 'sec-6weeks') UI.render6Weeks();
+    },
+    render6Weeks() {
+        const aluno = CRM.db.alunos[CRM.db.activeIdx];
+        const treinos = aluno.treinos;
+        const ctx = document.getElementById('chart-6w').getContext('2d');
+        if(window.chart6) window.chart6.destroy();
+        window.chart6 = new Chart(ctx,{
+            type:'line',
+            data:{
+                labels: treinos.map(t=>t.data),
+                datasets:[
+                    { label:'Performance', data: treinos.map(t=>t.perf), borderColor:'#00ffa3', tension: 0.4 },
+                    { label:'Calorias', data: treinos.map(t=>t.kcal), borderColor:'#ffcc00', tension: 0.4 }
+                ]
+            },
+            options:{ responsive:true, maintainAspectRatio:false }
+        });
+    }
+};
+
+const BT = {
+    connected: false,
+    async connect() {
+        try {
+            const device = await navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }] });
+            const server = await device.gatt.connect();
+            const service = await server.getPrimaryService('heart_rate');
+            const char = await service.getCharacteristic('heart_rate_measurement');
+            char.startNotifications();
+            char.addEventListener('characteristicvaluechanged', (e) => {
+                const value = e.target.value;
+                const bpm = value.getUint8(1);
+                if(bpm > 0 && bpm < 220) BioSystem.updateHR(bpm);
+            });
+            this.connected = true;
+            document.getElementById('btn-bt').innerText = "FC REAL";
+        } catch (err) { 
+            alert("Erro ao conectar. Use Chrome + HTTPS.");
+            this.connected = false;
+            document.getElementById('btn-bt').innerText = "SIMULAÇÃO";
+        }
+    }
+};
+
+const BioSystem = {
+    sessionSets: [],
+    hrHistory: [],
+    initialHR: 0,
+    startHeartSim() { setInterval(() => { if(!BT.connected) this.updateHR(75 + Math.floor(Math.random() * 30)); }, 2000); },
+    updateHR(bpm) {
+        if(this.initialHR === 0) this.initialHR = bpm;
+        this.hrHistory.push(bpm);
+        if(this.hrHistory.length > 50) this.hrHistory.shift();
+        document.getElementById('live-bpm').innerText = bpm;
+        const drift = this.initialHR > 0 ? ((bpm - this.initialHR) / this.initialHR) * 100 : 0;
+        document.getElementById('hr-drift').innerText = `DRIFT: ${drift.toFixed(1)}%`;
+        UI.renderHRChart(this.hrHistory);
+    },
+
+    generateWorkoutFeedback() {
+        if(this.sessionSets.length === 0) return "Treino vazio";
+
+        /* 🔴 2. CORREÇÃO: NOME DO ALUNO NO INÍCIO */
+        const aluno = CRM.db.alunos[CRM.db.activeIdx];
+        let feedback = `👤 ${aluno.nome}\n\n`;
+
+        const totalVolume = this.sessionSets.reduce((a,b)=>a+(b.w*b.r),0);
+        const avgRPE = this.sessionSets.reduce((a,b)=>a+b.rpe,0)/this.sessionSets.length;
+        const avgEReps = this.sessionSets.reduce((a,b)=>a+b.eReps,0)/this.sessionSets.length;
+        const avgFatigue = this.sessionSets.reduce((a,b)=>a+b.fatSet,0)/this.sessionSets.length;
+        const avgHR = this.hrHistory.length ? this.hrHistory.reduce((a,b)=>a+b,0)/this.hrHistory.length : 0;
+
+        /* 🔴 1. CORREÇÃO: SCORE DO TREINO */
+        let score = 0;
+        if(avgEReps >= 2 && avgEReps <= 4) score += 4;
+        if(avgRPE >= 7 && avgRPE <= 9) score += 3;
+        if(avgFatigue < 60) score += 3;
+
+        feedback += "📊 DIAGNÓSTICO DO TREINO:\n\n";
+
+        // ESTÍMULO
+        if(avgEReps < 2){
+            feedback += "⚠️ Estímulo baixo — você treinou longe da falha\n";
+        } else if(avgEReps > 4){
+            feedback += "🔥 Estímulo alto — excelente para hipertrofia\n";
+        } else {
+            feedback += "✅ Estímulo ideal\n";
+        }
+
+        // FADIGA
+        if(avgFatigue > 60){
+            feedback += "⚠️ Fadiga elevada — risco de excesso\n";
+        } else {
+            feedback += "✅ Fadiga controlada\n";
+        }
+
+        /* 🔴 1. CORREÇÃO: NOTA DO TREINO */
+        feedback += `\n🏆 NOTA DO TREINO: ${score}/10`;
+        if(score >= 8) feedback += "\n🔥 Treino de alta qualidade";
+        else if(score >= 6) feedback += "\n⚠️ Treino razoável — pode melhorar";
+        else feedback += "\n❌ Treino fraco";
+
+        /* 🔴 1. CORREÇÃO: EVOLUÇÃO REAL */
+        if(aluno.treinos.length > 1){
+            const lastPerf = this.sessionSets.reduce((a,b)=>a+b.e1rm,0)/this.sessionSets.length;
+            const prevPerf = aluno.treinos[aluno.treinos.length - 1].perf;
+
+            if(lastPerf > prevPerf) feedback += "\n📈 Você evoluiu em relação ao treino anterior";
+            else if(lastPerf < prevPerf) feedback += "\n📉 Queda de performance — ajuste necessário";
+            else feedback += "\n➖ Sem evolução significativa";
+        }
+
+        /* 🔴 4. CORREÇÃO: INSIGHT GARMIN/POLAR */
+        feedback += "\n\n🧠 INSIGHT FINAL:";
+        if(avgEReps < 2) feedback += "\nVocê precisa treinar mais próximo da falha para gerar hipertrofia.";
+        else if(avgFatigue > 60) feedback += "\nO estímulo foi bom, mas a fadiga está alta — ajuste o volume.";
+        else feedback += "\nVocê encontrou um ótimo equilíbrio entre estímulo e recuperação.";
+
+        /* 🔴 4. CORREÇÃO: RECOMENDAÇÃO DIRETA */
+        feedback += "\n\n➡️ PRÓXIMA AÇÃO:";
+        if(avgEReps < 2) feedback += "\n- Aumentar carga";
+        if(avgFatigue > 60) feedback += "\n- Reduzir volume";
+        if(avgRPE < 7) feedback += "\n- Chegar mais próximo da falha";
+
+        /* 🔴 5. CORREÇÃO: STATUS RÁPIDO (TOPO) */
+        if(score >= 8) feedback = "🔥 STATUS: TREINO ÓTIMO\n\n" + feedback;
+        else if(score >= 6) feedback = "⚠️ STATUS: TREINO MÉDIO\n\n" + feedback;
+        else feedback = "❌ STATUS: TREINO FRACO\n\n" + feedback;
+
+        return feedback;
+    },
+
+    addSet() {
+        const aluno = CRM.db.alunos[CRM.db.activeIdx];
+        const exName = document.getElementById('in-ex').value.toUpperCase();
+        const w = parseFloat(document.getElementById('in-w').value);
+        const r = parseInt(document.getElementById('in-r').value);
+        const rpe = parseFloat(document.getElementById('in-rpe').value);
+
+        if(rpe > 10 || rpe < 1) return alert("RPE deve ser entre 1 e 10");
+        if(!exName || !w || !r) return alert("Preencha todos os campos");
+
+        let ex = aluno.exerciciosAtuais.find(e => e.nome === exName);
+        if(ex && ex.series >= 4) return alert("Máximo de 4 séries por exercício");
+
+        if(!ex) { ex = { nome: exName, series: 0 }; aluno.exerciciosAtuais.push(ex); }
+        ex.series++;
+
+        const factor = rpe >= 9 ? 1 : 0.9;
+        const e1rm = (w * (1 + r / 30)) / factor;
+        const eReps = Math.max(0, 5 - (10 - rpe));
+        const fatSet = (rpe * 2);
+
+        this.sessionSets.push({ ex: exName, w, r, rpe, e1rm, fatSet, eReps });
+        
+        document.getElementById('val-ereps').innerText = eReps.toFixed(2);
+        document.getElementById('val-fatigue').innerText = fatSet.toFixed(1);
+        document.getElementById('val-e1rm').innerText = e1rm.toFixed(1) + "kg";
+        document.getElementById('val-calories').innerText = this.calculateCalories() + " kcal";
+        document.getElementById('session-counters').innerHTML = `ESTADO: <b>${aluno.exerciciosAtuais.length}/8 EXERCÍCIOS</b>`;
+        
+        document.getElementById('in-w').value = "";
+        document.getElementById('in-r').value = "";
+        document.getElementById('in-rpe').value = "";
+        
+        const btn = document.querySelector('.btn-main');
+        btn.innerText = "✔ REGISTRADO";
+        setTimeout(() => { btn.innerText = "REGISTRAR"; }, 1000);
+
+        UI.renderMainChart(this.sessionSets);
+    },
+    calculateCalories() {
+        const vol = this.sessionSets.reduce((a,b)=>a + (b.w * b.r), 0);
+        return Math.round(vol * 0.01);
+    },
+
+    finishWorkout() {
+        if(this.sessionSets.length === 0) return;
+        const aluno = CRM.db.alunos[CRM.db.activeIdx];
+        const display = document.getElementById("post-feedback");
+        
+        const feedback = this.generateWorkoutFeedback();
+        display.innerText = feedback;
+        
+        if(display.innerText.includes("⚠️")) display.style.borderLeft = "5px solid #ffcc00";
+        if(display.innerText.includes("🔥")) display.style.borderLeft = "5px solid #00ffa3";
+        if(display.innerText.includes("❌")) display.style.borderLeft = "5px solid #ff2d55";
+
+        display.style.display = "block";
+        display.scrollIntoView({ behavior: "smooth" });
+
+        aluno.treinos.push({
+            data: new Date().toLocaleDateString(),
+            perf: this.sessionSets.reduce((a,b)=>a+b.e1rm,0)/this.sessionSets.length,
+            kcal: this.calculateCalories()
+        });
+        setTimeout(()=> this.resetSession(), 12000);
+    },
+
+    resetSession() {
+        this.sessionSets = [];
+        this.hrHistory = [];
+        this.initialHR = 0;
+        const aluno = CRM.db.alunos[CRM.db.activeIdx];
+        aluno.exerciciosAtuais = [];
+        document.getElementById('val-ereps').innerText = "0.00";
+        document.getElementById('val-fatigue').innerText = "0.0";
+        document.getElementById('val-e1rm').innerText = "0.0kg";
+        document.getElementById('val-calories').innerText = "0 kcal";
+        document.getElementById('session-counters').innerHTML = "ESTADO: <b>0/8 EXERCÍCIOS</b>";
+        document.getElementById('post-feedback').style.display = "none";
+        document.getElementById('in-ex').value = "";
+        document.getElementById('in-w').value = "";
+        document.getElementById('in-r').value = "";
+        document.getElementById('in-rpe').value = "";
+        UI.renderMainChart(this.sessionSets);
+        UI.renderHRChart(this.hrHistory);
+    }
+};
+
+UI.renderMainChart = data => {
+    if(window.mChart) window.mChart.destroy();
+    window.mChart = new Chart(document.getElementById('chart-main'), {
+        type: 'line', data: { labels: data.map((_, i) => i + 1), datasets: [{ label: 'e1RM', data: data.map(s => s.e1rm), borderColor: '#00ffa3', tension: 0.4 }] }, options: { responsive: true, maintainAspectRatio: false }
+    });
+};
+UI.renderHRChart = data => {
+    if(window.hChart) window.hChart.destroy();
+    window.hChart = new Chart(document.getElementById('chart-hr'), {
+        type: 'line', data: { labels: data.map((_, i) => i), datasets: [{ data: data, borderColor: '#ff2d55', pointRadius: 0, tension: 0.4 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { x:{display:false}, y:{display:false}} }
+    });
+};
+
+window.onload = () => {
+    UI.init();
+    BioSystem.startHeartSim();
+};
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js");
+}
+</script>
+</body>
+</html>
